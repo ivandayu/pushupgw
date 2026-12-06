@@ -1,0 +1,174 @@
+* {
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+
+input,
+textarea {
+  user-select: text;
+}
+
+body {
+  background: linear-gradient(180deg, #0A0A0F 0%, #0F0F1A 100%);
+  color: #F4F2F8;
+  font-family: 'Inter', system-ui, sans-serif;
+  overscroll-behavior-y: none;
+}
+
+/* R-39: Interactive cursor affordances */
+a[href],
+button:not(:disabled),
+summary,
+select,
+label[for],
+input[type="checkbox"]:not(:disabled),
+input[type="radio"]:not(:disabled),
+[role="button"]:not([aria-disabled="true"]),
+[role="tab"]:not([aria-disabled="true"]) {
+  cursor: pointer;
+}
+
+button:disabled,
+[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+/* R-32: Visible keyboard focus indicator */
+:focus-visible {
+  outline: 2px solid #FF7A00;
+  outline-offset: 2px;
+}
+
+/* Custom scrollbar hiding for mobile app shell */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Fantasy Card Frame */
+.fantasy-card {
+  background: linear-gradient(180deg, #19192A 0%, #141422 100%);
+  border: 1px solid #282840;
+}
+
+/* Tactile 3D RPG Primary CTA (Focal Glow #1) */
+.btn-ember {
+  background: linear-gradient(180deg, #FF7A00 0%, #FF3E00 100%);
+  box-shadow: 0 5px 0 #9E2600, 0 10px 24px rgba(255, 62, 0, 0.28);
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+.btn-ember:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 #9E2600, 0 4px 10px rgba(255, 62, 0, 0.2);
+}
+
+.btn-gold {
+  background: linear-gradient(180deg, #F9D16B 0%, #F5C451 100%);
+  box-shadow: 0 4px 0 #9F7416;
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+.btn-gold:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #9F7416;
+}
+
+/* Subtle Ember Particle Strip (Pure CSS, decorative background) */
+@keyframes emberRise {
+  0% { transform: translateY(16px) scale(0.8); opacity: 0; }
+  35% { opacity: 0.65; }
+  100% { transform: translateY(-28px) scale(1.1); opacity: 0; }
+}
+.ember-dot {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  border-radius: 9999px;
+  background: #FF7A00;
+  pointer-events: none;
+  animation: emberRise 3.2s ease-out infinite;
+}
+
+@keyframes floatSlow {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-5px); }
+}
+.animate-float {
+  animation: floatSlow 3.2s ease-in-out infinite;
+}
+
+@keyframes pulseDanger {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 62, 0, 0.55); }
+  50% { box-shadow: 0 0 0 8px rgba(255, 62, 0, 0); }
+}
+.pulse-danger {
+  animation: pulseDanger 2.2s ease-in-out infinite;
+}
+
+@keyframes hitShake {
+  0%, 100% { transform: translate(0, 0) scale(1); filter: brightness(1); }
+  20% { transform: translate(-8px, 3px) scale(0.95); filter: brightness(2.1); }
+  40% { transform: translate(8px, -3px) scale(1.03); }
+  60% { transform: translate(-5px, -2px); }
+  80% { transform: translate(4px, 2px); }
+}
+.animate-hit {
+  animation: hitShake 0.35s cubic-bezier(.36,.07,.19,.97) both;
+}
+
+@keyframes damagePop {
+  0% { opacity: 0; transform: translate(-50%, 10px) scale(0.6); }
+  20% { opacity: 1; transform: translate(-50%, -15px) scale(1.15); }
+  80% { opacity: 1; transform: translate(-50%, -45px) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -65px) scale(0.9); }
+}
+.damage-floater {
+  position: absolute;
+  left: 50%;
+  top: 35%;
+  pointer-events: none;
+  animation: damagePop 0.85s ease-out forwards;
+  z-index: 40;
+  text-shadow: 0 4px 12px rgba(0, 0, 0, 0.85);
+}
+
+/* Mechanical Range Slider */
+input[type=range] {
+  -webkit-appearance: none;
+  background: transparent;
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  height: 28px;
+  width: 20px;
+  border-radius: 6px;
+  background: #FF7A00;
+  cursor: pointer;
+  margin-top: -10px;
+  border: 2px solid #FFF;
+  box-shadow: 0 2px 8px rgba(255, 62, 0, 0.5);
+}
+input[type=range]::-webkit-slider-runnable-track {
+  width: 100%;
+  height: 8px;
+  cursor: pointer;
+  background: #282840;
+  border-radius: 999px;
+}
+
+/* R-39: Honor reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .animate-float,
+  .ember-dot,
+  .pulse-danger,
+  .animate-hit,
+  .damage-floater {
+    animation: none !important;
+  }
+  * {
+    transition-duration: 0.01ms !important;
+  }
+}
