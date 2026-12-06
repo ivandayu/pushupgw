@@ -1,4 +1,4 @@
-name: Build Windows App
+name: Build Android APK
 
 on:
   push:
@@ -6,40 +6,45 @@ on:
 
 jobs:
   build:
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
         with:
-          python-version: '3.12'
+          node-version: '20'
 
-      - name: Install dependencies
-        run: pip install pywebview pyinstaller
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
 
-      - name: Create Launcher
-        shell: python
+      - name: Prepare Web Assets
         run: |
-          with open("launcher.py", "w") as f:
-              f.write('''import os, sys, webview
-          base_dir = getattr(sys, '_MEIPASS', os.path.abspath('.'))
-          html_dir = os.path.join(base_dir, 'html')
-          target = os.path.join(html_dir, 'index.html')
-          if not os.path.exists(target) and os.path.exists(html_dir):
-              files = sorted([f for f in os.listdir(html_dir) if f.endswith('.html')])
-              if files:
-                  target = os.path.join(html_dir, files[0])
-          webview.create_window('PushupGW', target, width=1024, height=768)
-          webview.start()
-          ''')
+          mkdir -p www
+          cp -r html css js www/
+          HTML_FILE=$(ls html/*.html | head -n 1)
+          if [ -f "html/index.html" ]; then HTML_FILE="html/index.html"; fi
+          echo "<!DOCTYPE html><html><head><meta charset='utf-8'><script>window.location.replace('./$HTML_FILE');</script></head><body></body></html>" > www/index.html
 
-      - name: Build Executable
-        run: pyinstaller --onefile --windowed --name PushupGW --add-data "html;html" --add-data "css;css" --add-data "js;js" launcher.py
+      - name: Build Android Project with Capacitor
+        run: |
+          npm init -y
+          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npx cap init "PushupGW" "com.ivandayu.pushupgw" --web-dir=www
+          npx cap add android
 
-      - name: Upload App Artifact
+      - name: Build Debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: PushupGW-Windows
-          path: dist/PushupGW.exe
+          name: PushupGW-Android-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
