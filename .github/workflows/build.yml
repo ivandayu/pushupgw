@@ -17,15 +17,29 @@ jobs:
           python-version: '3.12'
 
       - name: Install dependencies
+        run: pip install pywebview pyinstaller
+
+      - name: Create Launcher
+        shell: python
         run: |
-          pip install pyinstaller
-          if (Test-Path requirements.txt) { pip install -r requirements.txt }
+          with open("launcher.py", "w") as f:
+              f.write('''import os, sys, webview
+          base_dir = getattr(sys, '_MEIPASS', os.path.abspath('.'))
+          html_dir = os.path.join(base_dir, 'html')
+          target = os.path.join(html_dir, 'index.html')
+          if not os.path.exists(target) and os.path.exists(html_dir):
+              files = sorted([f for f in os.listdir(html_dir) if f.endswith('.html')])
+              if files:
+                  target = os.path.join(html_dir, files[0])
+          webview.create_window('PushupGW', target, width=1024, height=768)
+          webview.start()
+          ''')
 
       - name: Build Executable
-        run: pyinstaller --onefile main.py
+        run: pyinstaller --onefile --windowed --name PushupGW --add-data "html;html" --add-data "css;css" --add-data "js;js" launcher.py
 
       - name: Upload App Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: aplikasi-windows
-          path: dist/main.exe
+          name: PushupGW-Windows
+          path: dist/PushupGW.exe
