@@ -112,6 +112,155 @@ function playCameraTone(type) {
   }
 }
 
+// --- ANDROID & WEB CAMERA PERMISSION HELPERS ---
+function getCapacitorCameraPlugin() {
+  const cap = window.Capacitor;
+  if (!cap || !cap.Plugins || !cap.Plugins.Camera) return null;
+  const isNative = typeof cap.isNativePlatform === 'function' ? cap.isNativePlatform() : true;
+  return isNative ? cap.Plugins.Camera : null;
+}
+
+function normalizeCameraPermState(rawState) {
+  if (rawState === 'granted' || rawState === 'limited') return 'granted';
+  if (rawState === 'denied') return 'denied';
+  return 'prompt';
+}
+
+async function getCameraPermissionState() {
+  const camPlugin = getCapacitorCameraPlugin();
+  if (camPlugin && typeof camPlugin.checkPermissions === 'function') {
+    try {
+      const status = await camPlugin.checkPermissions();
+      return normalizeCameraPermState(status && status.camera);
+    } catch (e) {
+      return 'prompt';
+    }
+  }
+
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    return 'unavailable';
+  }
+
+  if (navigator.permissions && typeof navigator.permissions.query === 'function') {
+    try {
+      const res = await navigator.permissions.query({ name: 'camera' });
+      return normalizeCameraPermState(res && res.state);
+    } catch (e) {
+      return 'prompt';
+    }
+  }
+
+  return 'prompt';
+}
+
+async function ensureCameraPermission() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    return {
+      granted: false,
+      state: 'unavailable',
+      message: 'Camera API unavailable. Requires HTTPS, localhost, or Android app.'
+    };
+  }
+
+  const camPlugin = getCapacitorCameraPlugin();
+  if (camPlugin && typeof camPlugin.checkPermissions === 'function') {
+    try {
+      let status = await camPlugin.checkPermissions();
+      let normalized = normalizeCameraPermState(status && status.camera);
+
+      if (normalized !== 'granted' && typeof camPlugin.requestPermissions === 'function') {
+        status = await camPlugin.requestPermissions({ permissions: ['camera'] });
+        normalized = normalizeCameraPermState(status && status.camera);
+      }
+
+      refreshCameraPermissionUI(normalized);
+      if (normalized === 'granted') {
+        return { granted: true, state: 'granted' };
+      }
+      return {
+        granted: false,
+        state: 'denied',
+        message: 'Camera permission denied. Enable Camera in Android App Settings > Permissions.'
+      };
+    } catch (e) {
+      refreshCameraPermissionUI('denied');
+      return {
+        granted: false,
+        state: 'denied',
+        message: 'Could not request Android camera permission. Check App Settings > Permissions.'
+      };
+    }
+  }
+
+  const webState = await getCameraPermissionState();
+  if (webState === 'denied') {
+    refreshCameraPermissionUI('denied');
+    return {
+      granted: false,
+      state: 'denied',
+      message: 'Camera permission blocked. Enable Camera in your browser site settings and retry.'
+    };
+  }
+
+  return { granted: true, state: webState };
+}
+
+async function refreshCameraPermissionUI(overrideState) {
+  const badge = document.getElementById('settings-cam-perm-badge');
+  const btn = document.getElementById('settings-cam-perm-btn');
+  if (!badge || !btn) return;
+
+  const permState = overrideState || await getCameraPermissionState();
+  if (permState === 'granted') {
+    badge.textContent = 'Enabled';
+    badge.className = 'px-2 py-0.5 rounded-md bg-gem/15 border border-gem/40 text-[11px] font-bold text-gem';
+    btn.textContent = 'Camera Enabled';
+    btn.className = 'min-h-[44px] px-3 py-2 rounded-xl bg-void border border-gem/50 text-xs font-bold text-gem shrink-0';
+  } else if (permState === 'denied') {
+    badge.textContent = 'Denied';
+    badge.className = 'px-2 py-0.5 rounded-md bg-ember/15 border border-ember/40 text-[11px] font-bold text-ember';
+    btn.textContent = 'Retry Permission';
+    btn.className = 'min-h-[44px] px-3 py-2 rounded-xl bg-ember text-void text-xs font-extrabold shrink-0';
+  } else if (permState === 'unavailable') {
+    badge.textContent = 'Unavailable';
+    badge.className = 'px-2 py-0.5 rounded-md bg-void border border-stroke text-[11px] font-bold text-muted';
+    btn.textContent = 'Unavailable';
+    btn.className = 'min-h-[44px] px-3 py-2 rounded-xl bg-void border border-stroke text-xs font-bold text-muted shrink-0';
+  } else {
+    badge.textContent = 'Not Enabled';
+    badge.className = 'px-2 py-0.5 rounded-md bg-void border border-stroke text-[11px] font-bold text-muted';
+    btn.textContent = 'Enable Camera';
+    btn.className = 'min-h-[44px] px-3 py-2 rounded-xl bg-ember text-void text-xs font-extrabold shrink-0';
+  }
+}
+
+async function requestCameraPermissionFromSettings() {
+  const perm = await ensureCameraPermission();
+  if (!perm.granted) {
+    showToast(perm.message);
+    await refreshCameraPermissionUI(perm.state);
+    return;
+  }
+
+  // On web browsers where state is 'prompt', briefly open getUserMedia so the OS/browser prompt appears.
+  if (!getCapacitorCameraPlugin() && perm.state !== 'granted') {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: camState.facingMode }, audio: false });
+      stream.getTracks().forEach(t => t.stop());
+      await refreshCameraPermissionUI('granted');
+      showToast('Camera permission enabled.');
+      return;
+    } catch (err) {
+      await refreshCameraPermissionUI('denied');
+      showToast('Camera permission denied. Enable Camera in browser settings.');
+      return;
+    }
+  }
+
+  await refreshCameraPermissionUI('granted');
+  showToast('Camera permission enabled.');
+}
+
 // --- ONBOARDING SCREEN 1 TRIAL CAMERA ---
 function setTrialVariant(variant) {
   camState.trialVariant = variant;
@@ -178,9 +327,10 @@ async function startTrialCamera() {
   const badge = document.getElementById('trial-live-badge');
   const statusText = document.getElementById('trial-status-text');
 
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    if (statusText) statusText.textContent = 'Camera blocked (use Manual)';
-    showToast('Camera unavailable in this browser context. Use +1 Rep tap.');
+  const perm = await ensureCameraPermission();
+  if (!perm.granted) {
+    if (statusText) statusText.textContent = perm.state === 'unavailable' ? 'Camera blocked (use Manual)' : 'Permission denied';
+    showToast(perm.message);
     return;
   }
 
@@ -190,6 +340,7 @@ async function startTrialCamera() {
       video: { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 480 } },
       audio: false
     });
+    refreshCameraPermissionUI('granted');
     videoEl.srcObject = stream;
     await videoEl.play();
 
@@ -218,8 +369,10 @@ async function startTrialCamera() {
     }
     camState.rafId = requestAnimationFrame(processTrialFrame);
   } catch (err) {
-    if (statusText) statusText.textContent = 'Permission denied';
-    showToast('Camera permission denied. Use +1 Rep manual button.');
+    const denied = err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError');
+    if (denied) refreshCameraPermissionUI('denied');
+    if (statusText) statusText.textContent = denied ? 'Permission denied' : 'Camera unavailable';
+    showToast(denied ? 'Camera permission denied. Use +1 Rep manual button.' : 'Could not start camera. Use +1 Rep manual button.');
   }
 }
 
@@ -443,11 +596,12 @@ async function startBattleCamera() {
   const statusLabel = document.getElementById('cam-status-label');
   const toggleBtn = document.getElementById('cam-toggle-btn');
 
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+  const perm = await ensureCameraPermission();
+  if (!perm.granted) {
     showCameraOverlay(
       'error',
-      'Camera API Unavailable',
-      'Browser blocked camera access (requires HTTPS or localhost). You can still use +1 Rep.'
+      perm.state === 'unavailable' ? 'Camera API Unavailable' : 'Camera Permission Required',
+      perm.message
     );
     return;
   }
@@ -463,6 +617,7 @@ async function startBattleCamera() {
       },
       audio: false
     });
+    refreshCameraPermissionUI('granted');
 
     videoEl.srcObject = stream;
     videoEl.classList.toggle('scale-x-[-1]', camState.facingMode === 'user');
@@ -499,8 +654,10 @@ async function startBattleCamera() {
     showCameraOverlay('hidden');
     camState.rafId = requestAnimationFrame(processCameraFrame);
   } catch (err) {
-    const msg = err && err.name === 'NotAllowedError'
-      ? 'Camera permission was denied. Enable camera permission in browser settings and retry.'
+    const denied = err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError');
+    if (denied) refreshCameraPermissionUI('denied');
+    const msg = denied
+      ? 'Camera permission was denied. Enable Camera in Android App Settings or browser settings and retry.'
       : 'Could not access camera device. Ensure no other app is using it.';
     showCameraOverlay('error', 'Camera Unavailable', msg);
   }

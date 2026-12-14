@@ -838,6 +838,19 @@
         <p class="text-xs text-muted">100% offline. Progress is saved in your browser. Export a JSON file anytime.</p>
 
         <div class="space-y-2 pt-1">
+          <div class="rounded-xl bg-void border border-stroke p-3 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-sm font-bold text-white">Camera Permission</span>
+                <span id="settings-cam-perm-badge" class="px-2 py-0.5 rounded-md bg-void border border-stroke text-[11px] font-bold text-muted">Checking...</span>
+              </div>
+              <p class="text-[11px] text-muted mt-0.5">Required on Android for live pushup tracking.</p>
+            </div>
+            <button onclick="requestCameraPermissionFromSettings()" id="settings-cam-perm-btn" class="min-h-[44px] px-3 py-2 rounded-xl bg-ember text-void text-xs font-extrabold shrink-0">
+              Enable Camera
+            </button>
+          </div>
+
           <button onclick="exportSaveJSON()" class="min-h-[44px] w-full py-3 rounded-xl bg-void border border-stroke hover:border-gem text-sm font-bold text-white">
             Export Save File (.json)
           </button>

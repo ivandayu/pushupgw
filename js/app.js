@@ -1259,6 +1259,9 @@ function openBackupModal() {
   resetConfirmArmed = false;
   document.getElementById('reset-confirm-btn').textContent = 'Reset All Progress';
   document.getElementById('backup-modal').classList.remove('hidden');
+  if (typeof refreshCameraPermissionUI === 'function') {
+    refreshCameraPermissionUI();
+  }
 }
 
 function closeBackupModal() {

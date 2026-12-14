@@ -33,9 +33,28 @@ jobs:
       - name: Build Android Project with Capacitor
         run: |
           npm init -y
-          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npm install @capacitor/core @capacitor/cli @capacitor/android @capacitor/camera
           npx cap init "PushupGW" "com.ivandayu.pushupgw" --web-dir=www
           npx cap add android
+
+      - name: Enable Android Camera Permission in Manifest
+        run: |
+          node -e '
+          const fs = require("fs");
+          const manifestPath = "android/app/src/main/AndroidManifest.xml";
+          let xml = fs.readFileSync(manifestPath, "utf8");
+          const entries = [
+            "<uses-permission android:name=\"android.permission.CAMERA\" />",
+            "<uses-feature android:name=\"android.hardware.camera\" android:required=\"false\" />",
+            "<uses-feature android:name=\"android.hardware.camera.front\" android:required=\"false\" />"
+          ];
+          const missing = entries.filter(e => !xml.includes(e));
+          if (missing.length > 0) {
+            xml = xml.replace("<application", missing.join("\n    ") + "\n\n    <application");
+            fs.writeFileSync(manifestPath, xml, "utf8");
+          }
+          '
+          npx cap sync android
 
       - name: Build Debug APK
         run: |
